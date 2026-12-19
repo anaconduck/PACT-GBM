@@ -1,93 +1,166 @@
 # PACT-GBM
 
-**Privileged Alignment via Constrained Transport (PACT)** mempelajari klasifikasi biner GBM dari MRI. Saat pelatihan, RNA pasien berpasangan membantu menentukan hubungan antarcontoh. Saat inferensi, model hanya memerlukan fitur MRI.
+**Privileged Alignment via Constrained Transport (PACT-GBM)** is a multimodal learning framework for preoperative, MRI-only classification of adult diffuse glioma (**IDH-wildtype glioblastoma** vs. **IDH-mutant astrocytoma and oligodendroglioma**). During training, PACT leverages patient-matched tumor transcriptomes (RNA-seq) as privileged supervision while retaining unmatched MRI scans; at inference, the classifier operates **exclusively on structural MRI**.
 
-Untuk mengevaluasi PACT 3D dua cabang dengan pembobotan manfaat RNA (`pact_gain`) dengan metode yang sama pada TCGA dan UCSF, jalankan `python external_data/unified.py`. Hasil UCSF bersifat eksploratif.
+---
 
-Protokol PACT-Kernel awal memakai kernel RBF dengan pembobotan pasien dari prediksi MRI di luar fold latih. Ranking berbobot transport merupakan satu-satunya jalur transfer RNA. Kontrol MRI memakai estimator identik tanpa ranking. Model kernel memakai maksimal 200 iterasi, pembanding neural memakai 200 epoch. Basis kernel berisi fitur MRI individual dan harus tetap lokal.
+## Overview
 
-Laporkan PACT-Kernel dan PACT 3D pada baris terpisah. Hasil validasi acak dan validasi lintas lokasi juga harus dibedakan.
+Preoperative multiparametric MRI (`T1`, `T1ce`, `T2`, `FLAIR`) is routinely acquired prior to neurosurgery, whereas transcriptomic profiling requires invasive tissue sampling. In partially paired cohorts, restricting model development to complete image–RNA pairs can severely distort diagnostic prevalence when missingness depends on tumor subtype.
 
-## Mulai dari terminal
+**PACT-GBM** keeps the full imaging cohort intact and transfers molecular supervision without test-time genomic inputs through four components:
 
-Jalankan dari root proyek dengan Python ≥3.10. Untuk instalasi baru, sediakan dependensi sesuai `pyproject.toml` dan build backend setuptools. Versi lingkungan pengembangan dicatat di `requirements.txt`. Contoh berikut memakai paket yang sudah terpasang di sistem.
+1. **Within-Class Pathway Residualization** — Standardized MSigDB Hallmark pathway scores (50 gene sets) are centered by their training-partition class means so auxiliary supervision captures patient-specific biological variation within each diagnosis rather than repeating class labels.
+2. **Cross-Fitted Out-of-Fold Reliability** — Inner 3-fold ridge cross-fitting estimates out-of-fold predictability ($R^2_{\text{OOF}}$) for every pathway from MRI descriptors, automatically clipping unpredictive pathways to zero weight ($u_m = [R^2_{\text{OOF}, m}]_+$).
+3. **Partial Optimal Transport ($\eta = 0.75$)** — Reliability-weighted molecular distances define a constrained partial transport plan that aligns informative biological profiles while allowing 25% of total mass to remain unmatched, avoiding forced pairings on noisy or outlier cases.
+4. **Strictly MRI-Only Inference** — Deployed models take only standardized MRI descriptors as input; no RNA measurements, donor banks, or patient identifiers are accessed at test time.
+
+---
+
+## Data Sources & Privacy
+
+This repository distributes **code, configuration, and synthetic tests only**. Raw datasets, cached patient features, fitted checkpoints, and patient-level predictions are excluded by design and must remain on local storage. No automatic dataset or pretrained-weight downloads are triggered during training or testing.
+
+Experiments are designed around two public de-identified glioma cohorts:
+
+- **Development Cohort (Partially Paired MRI + RNA):**
+  - Preoperative structural MRI from the **BraTS–TCGA** collections (`TCGA-GBM` and `TCGA-LGG`).
+  - Primary-tumor transcriptomes (`HiSeqV2`) from **UCSC Xena** (`TCGA.GBMLGG`) mapped to the 50 **MSigDB Hallmark** gene sets (`h.all.v2026.2.Hs.symbols.gmt`).
+  - Integrated **WHO 2021** diffuse glioma diagnostic labels curated per canonical participant identifier (all aliases of a participant are strictly assigned to the same cross-validation partition).
+- **External Cohort (Independent MRI-Only Evaluation):**
+  - Preoperative structural MRI from the **UCSF Preoperative Diffuse Glioma MRI (UCSF-PDGM, v5)** collection.
+
+---
+
+## Installation
+
+Requires **Python $\ge$ 3.10** on Linux with a local PyTorch/torchvision environment and a verified local `ResNet-18` (`IMAGENET1K_V1`) checkpoint for slice feature extraction.
 
 ```bash
 python3 -m venv --system-site-packages .venv
 .venv/bin/python -m pip install --no-deps --no-build-isolation -e .
-.venv/bin/python run.py pact --dry-run
 ```
 
-## Kandidat PACT berbasis Adapted MM-MoE
+Run an in-memory synthetic verification check (writes no research outputs and requires no patient data):
 
 ```bash
-python run.py routing --dry-run
-python run.py routing
+.venv/bin/python run.py smoke
 ```
 
-Kandidat `pact_hybrid` menggabungkan PACT-Kernel dan `pact_route` dengan bobot dari tiga fold internal. Bandingkan dengan `pact` dan `kernel_moe` pada sheet performance dan periksa bobot pada sheet blend. Model `pact_route` memakai transport MRI ke RNA sekelas untuk membimbing pemilihan expert. Bandingkan dengan `moe` pada `routing/routing.xlsx`. Lokasi hasil tersimpan di `results/pact/latest_routing.json`. PACT-Kernel λ = 4 tetap tersedia melalui `python run.py pact`.
+---
 
-## Evaluasi lengkap
+## Reproducing Experiments
 
-Untuk cache internal yang sudah siap, aktifkan environment lalu jalankan dari root proyek.
+### 1. Local Data Audit, Preprocessing & Feature Caching
+
+Place verified raw archives under `datasets/` according to [configs/data.yaml](configs/data.yaml) and [configs/default.yaml](configs/default.yaml), then run:
 
 ```bash
-python run.py smoke
-python run.py evaluate-all --dry-run
-python run.py evaluate-all
+.venv/bin/python run.py doctor
+.venv/bin/python run.py audit --all
+.venv/bin/python run.py prepare
+.venv/bin/python run.py split
+.venv/bin/python run.py cache
+.venv/bin/python run.py cache-spatial
 ```
 
-Tabel 2 memakai baseline regresi logistik untuk MRI dan RNA. Baca juga `S_unimodal_paired` untuk SVM-RBF, random forest dan kontrol adaptif. Tabel 3–5 mempertahankan kontrol MRI adaptif untuk mengukur kontribusi RNA. `S_inference_gap` membandingkan performa model fusion yang sama dengan dan tanpa RNA saat inferensi. Adapted Rank Transfer menguji alternatif transfer berbasis margin. Kolom selisih pada Tabel 5 dihitung dari Full PACT dikurangi setiap varian.
+Every preprocessing transform, feature standardizer, class mean, reliability weight, and RNA reference bank is fitted strictly inside the training partition of each split after excluding all aliases of held-out patients.
 
-Saat proses berhenti, ulangi perintah terakhir untuk memeriksa dan memakai kembali fold yang lengkap. Untuk penjelasan prediksi dan validasi independen, gunakan model dari run lengkap terakhir.
+### 2. Internal Evaluation & Ablation Suite
+
+Run the primary 5-fold $\times$ 5-seed (`17, 31, 47, 61, 89`) protocol (200 L-BFGS-B iterations for kernel estimators; 200 epochs for neural multimodal baselines):
 
 ```bash
-python run.py explain
-python run.py external-audit
-python run.py external-evaluate
+# Dry-run protocol verification
+.venv/bin/python run.py evaluate-all --dry-run
+
+# Full internal benchmark, ablations, pairing-fraction sensitivity, and pathway analysis
+.venv/bin/python run.py evaluate-all
 ```
 
-`external-evaluate` melakukan QC dan ekstraksi MRI UCSF untuk seluruh kandidat, dilanjutkan dengan inferensi tanpa training ulang. Dataset, checkpoint, cache, dan prediksi pasien disimpan lokal. Tidak ada unduhan otomatis.
+Additional targeted commands:
 
-## Hasil penelitian
+```bash
+# Core PACT vs. matched MRI-only control
+.venv/bin/python run.py pact
 
-Hasil akan dibuat di `results/pact/<hash>/` setelah perintah pelatihan dijalankan. Baca `summary.json` dan `comparison.csv` bersama `figures/`. Tanpa laporan lengkap, belum ada angka kinerja untuk dikutip. Folder `reports/audit/` berisi pemeriksaan data dan `artifacts/` menyimpan cache.
+# Core PACT + component ablations and permutation controls
+.venv/bin/python run.py pact --ablation
 
-Laporan lengkap tersedia di `publication/internal.xlsx`. Lihat `results/pact/completed.json` untuk ID run lengkap terakhir. Validasi eksternal terpisah di `external/<hash>/T08_external.csv`. Untuk uji terbatas, `python run.py pact` membandingkan PACT dengan kontrol MRI dan `python run.py pact --ablation` menambahkan ablasi dan kontrol. Kedua perintah terbatas ini tidak diperlukan untuk evaluasi lengkap.
+# Shared-expert routing comparators (Adapted MM-MoE / PACT-Route)
+.venv/bin/python run.py routing
 
-## Struktur kode
+# Feature attribution / prediction diagnostics on a completed run
+.venv/bin/python run.py explain
+```
 
-| Lokasi | Fungsi |
-| --- | --- |
-| [model.py](src/pact_transfer/model.py) | API Python dan pemilihan pasangan |
-| [kernel.py](src/pact_transfer/kernel.py) | Regresi logistik RBF, bobot MRI dan ranking PACT |
-| [journal.py](src/pact_transfer/journal.py) | Laporan T02–T08 dan gambar |
-| [substudies.py](src/pact_transfer/substudies.py) | Pelatihan ulang pada pasangan, proporsi dan pengacakan RNA |
-| [targets.py](src/pact_transfer/targets.py) | Residual RNA, reliabilitas, dan transport |
-| [context.py](src/pact_transfer/context.py) | Konteks spasial dan prediksi dari MRI yang sudah diproses |
-| [experiment.py](src/pact_transfer/experiment.py) | Evaluasi internal dan ekspor per fold |
-| [pact.yaml](configs/pact.yaml) | Konfigurasi utama |
-| [pact_gbm](src/pact_gbm/) | Pembacaan data, ekstraksi fitur, solver, metrik, dan pembanding historis |
-| [tests](tests/) | Uji sintetis, isolasi pasien dan reproduksibilitas |
+Completed internal outputs (tables `T01`–`T08`, supplementary tables, and figures) are written locally under `results/pact/<protocol_hash>/publication/`. Re-running an interrupted command verifies cryptographic fold digests and resumes from completed folds.
 
-## Penggunaan pada fitur lain
+### 3. External MRI-Only Evaluation (UCSF-PDGM)
+
+Optional helper scripts in [external_data/](external_data/) support checksum-verified UCSF-PDGM preparation and locked MRI-only evaluation without target-domain refitting:
+
+```bash
+# Inspect public UCSF-PDGM index without downloading patient scans
+.venv/bin/python external_data/download.py --dry-run
+
+# Audit local UCSF-PDGM v5 metadata and run locked external inference
+.venv/bin/python run.py external-audit
+.venv/bin/python run.py external-evaluate
+
+# Unified two-branch 3D volumetric & cross-site evaluation protocol
+.venv/bin/python external_data/unified.py --dry-run
+```
+
+---
+
+## Standalone Python API
+
+`PACTClassifier` can also be applied directly to pre-extracted tabular or imaging feature matrices `(X, y)` with optional aligned privileged features `Z` (using `NaN` for samples missing the privileged modality):
 
 ```python
 from pact_transfer import PACTClassifier
 
-model = PACTClassifier(random_state=17)
+model = PACTClassifier(random_state=17, transport_mass=0.75)
 model.fit(X_train, y_train, privileged=Z_train)
-p = model.predict_proba(X_test)[:, 1]
-print(model.transfer_active_)
+
+# Strictly primary-modality inference (Z is never passed at test time)
+prob_gbm = model.predict_proba(X_test)[:, 1]
+print("Transfer active:", model.transfer_active_)
 ```
 
-Setiap baris X dan Z harus mewakili individu yang sama, dengan label 0 atau 1. Gunakan NaN untuk nilai Z yang hilang. Siapkan setidaknya enam pasangan per kelas jika menggunakan transfer. Pisahkan individu sebelum mempelajari transformasi. API ini menerima matriks fitur yang sudah diekstrak. Validitas pada modalitas lain memerlukan pengujian terpisah.
+> **Requirements:** Rows of `X_train` and `Z_train` must correspond to distinct canonical individuals with binary labels `{0, 1}` and at least 6 observed pairs per class when privileged transfer is enabled. Perform patient-level splitting prior to any feature transformation.
 
-## Verifikasi
+---
 
-Gunakan `python run.py smoke` untuk menguji PACT di memori tanpa menyimpan hasil penelitian. Tes regresi pembanding, data, dan evaluasi dikelompokkan dalam subfolder `tests/`.
+## Repository Structure
+
+| Path | Description |
+| :--- | :--- |
+| [run.py](run.py) | Unified CLI entry point for preparation, training, evaluation, and smoke checks |
+| [configs/](configs/) | YAML configurations (`pact.yaml`, `default.yaml`, `internal_spatial.yaml`, `smoke.yaml`) |
+| [src/pact_transfer/model.py](src/pact_transfer/model.py) | `PACTClassifier` scikit-learn–compatible API, pair subsampling, and MRI-only export |
+| [src/pact_transfer/targets.py](src/pact_transfer/targets.py) | Within-class pathway residualization, 3-fold cross-fitted reliability, and Partial OT targets |
+| [src/pact_transfer/kernel.py](src/pact_transfer/kernel.py) | Out-of-fold pilot weighting, RKHS RBF logistic classifier, and transported pairwise ranking |
+| [src/pact_transfer/baselines.py](src/pact_transfer/baselines.py) | Unimodal classical baselines and neural multimodal comparators (EF, LF, MM-MoE, KD, MKD) |
+| [src/pact_transfer/journal.py](src/pact_transfer/journal.py) | Manuscript and supplementary table generation (`T01`–`T08`, `S_*`) |
+| [src/pact_gbm/](src/pact_gbm/) | Core NIfTI/RNA preprocessing, archive safety, patient-disjoint splitting, OT solver, and metrics |
+| [external_data/](external_data/) | UCSF-PDGM verification, 3D volumetric contrast descriptors, and cross-site evaluation scripts |
+| [tests/](tests/) | Synthetic unit tests for patient-split isolation, zero-RNA inference, OT constraints, and reproducibility |
+
+---
+
+## Testing & Linting
+
+All unit tests run offline using synthetic fixtures without accessing patient data:
 
 ```bash
 .venv/bin/ruff check .
 PACT_FULL_SMOKE=1 .venv/bin/python -m pytest -q
 ```
+
+---
+
+## Disclaimer
+
+This software is provided strictly for academic research on multimodal machine learning and radiogenomics. It has **not** been clinically validated and must not be used for medical diagnosis or patient management.
