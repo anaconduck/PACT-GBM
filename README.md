@@ -143,7 +143,6 @@ print("Transfer active:", model.transfer_active_)
 | [src/pact_transfer/targets.py](src/pact_transfer/targets.py) | Within-class pathway residualization, 3-fold cross-fitted reliability, and Partial OT targets |
 | [src/pact_transfer/kernel.py](src/pact_transfer/kernel.py) | Out-of-fold pilot weighting, RKHS RBF logistic classifier, and transported pairwise ranking |
 | [src/pact_transfer/baselines.py](src/pact_transfer/baselines.py) | Unimodal classical baselines and neural multimodal comparators (EF, LF, MM-MoE, KD, MKD) |
-| [src/pact_transfer/journal.py](src/pact_transfer/journal.py) | Manuscript and supplementary table generation (`T01`–`T08`, `S_*`) |
 | [src/pact_gbm/](src/pact_gbm/) | Core NIfTI/RNA preprocessing, archive safety, patient-disjoint splitting, OT solver, and metrics |
 | [external_data/](external_data/) | UCSF-PDGM verification, 3D volumetric contrast descriptors, and cross-site evaluation scripts |
 | [tests/](tests/) | Synthetic unit tests for patient-split isolation, zero-RNA inference, OT constraints, and reproducibility |
