@@ -1,6 +1,6 @@
-# PACT-GBM
+# PACT-GBM: Privileged Alignment via Constrained Transport 
 
-**Privileged Alignment via Constrained Transport (PACT-GBM)** is a multimodal learning framework for preoperative, MRI-only classification of adult diffuse glioma (**IDH-wildtype glioblastoma** vs. **IDH-mutant astrocytoma and oligodendroglioma**). During training, PACT leverages patient-matched tumor transcriptomes (RNA-seq) as privileged supervision while retaining unmatched MRI scans; at inference, the classifier operates **exclusively on structural MRI**.
+Multimodal learning framework for preoperative, MRI-only classification of adult diffuse glioma (**IDH-wildtype glioblastoma** vs. **IDH-mutant astrocytoma and oligodendroglioma**). During training, PACT leverages patient-matched tumor transcriptomes (RNA-seq) as privileged supervision while retaining unmatched MRI scans; at inference, the classifier operates **exclusively on structural MRI**.
 
 ---
 
