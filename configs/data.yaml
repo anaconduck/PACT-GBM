@@ -1,0 +1,7 @@
+project_root: ..
+data:
+  labels_confirmed: true
+  label_source: https://github.com/csaueres/radio-path-glioma-subtyping/blob/main/metadata/tcga_paired.csv
+  label_version: WHO2021; user-confirmed unchanged source CSV
+  expression_kind: log_normalized_expression
+  expression_confirmed: true

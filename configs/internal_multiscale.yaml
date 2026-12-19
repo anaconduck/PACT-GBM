@@ -1,0 +1,8 @@
+# Exploratory variant. Keep the manuscript profile separate.
+include: internal_200.yaml
+output: artifacts/internal_multiscale
+model:
+  feature_set: multiscale_contrast
+experiments:
+  compare_mri_features: true
+  budget: 3

@@ -1,0 +1,17 @@
+# PDF sections 4.3–4.5. Use the existing internal v2 cache read-only.
+include: default.yaml
+output: artifacts/internal_200
+model:
+  standardize_features: true
+training:
+  max_epochs: 200
+  fixed_epochs: true
+  image_only_epochs: 10
+  auxiliary_ramp: 0
+  lambda_pair: 0.10
+  lambda_unpaired: 0.05
+  mask_probability: 0.0
+experiments:
+  budget: 1
+  ridge_alpha: 10.0
+  transport_mass: 0.75

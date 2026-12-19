@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pact-gbm"
+version = "0.1.0"
+description = "Privileged Alignment via Constrained Transport for multimodal learning"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "pandas", "scikit-learn", "torch", "torchvision", "nibabel", "PyYAML", "matplotlib", "seaborn", "threadpoolctl", "openpyxl", "tabulate", "Jinja2"]
+
+[project.optional-dependencies]
+test = ["pytest", "ruff"]
+imaging = ["SimpleITK", "pydicom"]
+
+[project.scripts]
+pact = "pact_transfer.experiment:main"
+pact-gbm = "pact_transfer.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["cuda: requires a functioning CUDA device"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

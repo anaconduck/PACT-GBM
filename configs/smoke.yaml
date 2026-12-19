@@ -1,0 +1,13 @@
+include: data.yaml
+synthetic: true
+output: outputs/smoke/v2
+training:
+  max_epochs: 2
+  patience: 2
+  teacher_epochs: 2
+experiments:
+  folds: 2
+  bootstrap_resamples: 30
+  permutations: 30
+model:
+  device: cpu

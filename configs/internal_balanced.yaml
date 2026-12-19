@@ -1,0 +1,5 @@
+# Keep regularized MRI settings. Balance multimodal loss and align RNA steps with MRI.
+include: internal_regularized.yaml
+output: artifacts/internal_balanced
+training:
+  balance_branches: true

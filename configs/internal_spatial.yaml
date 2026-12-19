@@ -1,0 +1,7 @@
+# Exploratory local MRI features. Same training settings as balanced.
+include: internal_balanced.yaml
+output: artifacts/internal_spatial
+experiments:
+  spatial_features: true
+model:
+  feature_set: spatial

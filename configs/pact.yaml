@@ -1,0 +1,9 @@
+# Inherit the spatial cache contract. No candidate search runs in pact_transfer.
+include: internal_spatial.yaml
+output: artifacts/pact
+training:
+  lr: 0.001
+  weight_decay: 0.01
+experiments:
+  transport_mass: 0.75
+  split_seeds: [17, 31, 47, 61, 89]

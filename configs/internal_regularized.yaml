@@ -1,0 +1,9 @@
+# Exploratory, internal-only. Reuses the verified multiscale cache.
+include: internal_multiscale.yaml
+output: artifacts/internal_regularized
+training:
+  regularized: true
+  lr: 0.00015
+  weight_decay: 0.01
+model:
+  dropout: 0.35

@@ -1,0 +1,12 @@
+include: data.yaml
+output: artifacts/v2
+data:
+  derived: artifacts/v2/cache
+experiments:
+  split_seeds: [17,31,47,61,89]
+  budget: 20
+model:
+  dropout: 0.2
+training:
+  max_epochs: 120
+  mask_probability: 0.2
